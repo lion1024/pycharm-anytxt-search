@@ -1,0 +1,20 @@
+<idea-plugin>
+    <id>com.g66.env-annotation</id>
+    <name>G66 Env Annotation</name>
+    <version>1.0.0</version>
+    <vendor>G66</vendor>
+
+    <description><![CDATA[
+        <p>在函数定义行尾标注运行环境（<code>is_server</code> / <code>is_client</code>）。</p>
+        <p>判定逻辑与 VSCode 扩展 g66toolkit（pyast.py）一致：
+        函数若定义在 <code>if Env.is_server:</code> 分支体内，行尾显示灰色斜体 <code># is_server</code>；
+        <code>if Env.is_client:</code> 同理；对应 else 分支标记相反环境。</p>
+        <p>仅对路径含 <code>/com/</code> 且不含 cdata / const / gmcmd 的 Python 文件生效。</p>
+    ]]></description>
+
+    <depends>com.intellij.modules.python</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <editorFactoryListener implementation="com.g66.envannotation.EnvEditorFactoryListener"/>
+    </extensions>
+</idea-plugin>
