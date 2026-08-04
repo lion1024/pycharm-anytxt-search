@@ -44,3 +44,12 @@ java {
     sourceCompatibility = JavaVersion.VERSION_21
     targetCompatibility = JavaVersion.VERSION_21
 }
+
+// 诊断用：打印编译类路径里的 editor/platform 相关 jar
+tasks.register("printCompileClasspath") {
+    doLast {
+        configurations["compileClasspath"].files
+            .sortedBy { it.name }
+            .forEach { println(it.absolutePath) }
+    }
+}
