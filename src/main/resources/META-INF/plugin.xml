@@ -15,6 +15,10 @@
         <p>仅对路径含 <code>/com/</code> 且不含 cdata / const / gmcmd 的 Python 文件生效。</p>
     ]]></description>
 
+    <!-- python 模块标记：声明后 PyCharm 才认为该插件兼容自身，
+         否则会被标记为"仅与 IntelliJ IDEA 兼容"并禁用 -->
+    <depends>com.intellij.modules.python</depends>
+
     <extensions defaultExtensionNs="com.intellij">
         <editorFactoryListener implementation="com.g66.envannotation.EnvEditorFactoryListener"/>
     </extensions>
