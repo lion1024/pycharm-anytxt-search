@@ -22,13 +22,6 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Print bundled plugins
-        continue-on-error: true
-        run: |
-          gradle printBundledPlugins --no-daemon 2>&1 | tee /tmp/bundled.log || true
-          echo "===== bundled log tail ====="
-          tail -150 /tmp/bundled.log
-
       - name: Build plugin zip
         run: |
           gradle buildPlugin --no-daemon 2>&1 | tee /tmp/build.log
