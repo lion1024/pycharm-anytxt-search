@@ -20,8 +20,9 @@ dependencies {
         // 不用 CE：其发行版 pycharm-community-customization 插件 descriptor 有坏 xi:include，
         // 解析失败会导致编译类路径为空。Professional 无此问题，产物可正常安装到 CE。
         pycharmProfessional("2023.2.5")
-        // PyPSI (com.jetbrains.python.psi.*) 所在的 bundled 插件，CE/Pro 均有
-        bundledPlugin("PythonCore")
+        // PyPSI (com.jetbrains.python.psi.*) 所在的 bundled 插件。
+        // 注意：PythonCore/Pythonid 是 2024+ 的新命名，2023.2 里 python 插件 id 为 com.intellij.python
+        bundledPlugin("com.intellij.python")
     }
 }
 
