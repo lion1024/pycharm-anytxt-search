@@ -10,7 +10,7 @@ import java.awt.Graphics
 import java.awt.Rectangle
 
 /**
- * 行尾灰色斜体文字渲染器，模拟 VSCode g66toolkit 的 after decoration：
+ * 行尾灰色文字渲染器，模拟 VSCode g66toolkit 的 after decoration：
  * `def is_opened(self):` 之后叠加 ` # is_server`
  * 接口签名对应 2026 平台（Inlay 参数版）。
  */
@@ -38,6 +38,6 @@ class EnvInlayRenderer(private val text: String) : EditorCustomElementRenderer {
         g.drawString(text, targetRegion.x, targetRegion.y + fm.ascent)
     }
 
-    /** 用编辑器当前字体派生斜体，随主题/缩放自适应 */
-    private fun envFont(editor: Editor): Font = editor.contentComponent.font.deriveFont(Font.ITALIC)
+    /** 用编辑器当前字体（正体，不斜体），随主题/缩放自适应 */
+    private fun envFont(editor: Editor): Font = editor.contentComponent.font.deriveFont(Font.PLAIN)
 }
