@@ -5,7 +5,7 @@ import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorFactoryEvent
 import com.intellij.openapi.editor.EditorFactoryListener
-import com.intellij.openapi.editor.inlay.Inlay
+import com.intellij.openapi.editor.Inlay
 import com.intellij.openapi.editor.impl.EditorImpl
 
 /**

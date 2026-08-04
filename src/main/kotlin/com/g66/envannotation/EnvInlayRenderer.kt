@@ -2,7 +2,7 @@ package com.g66.envannotation
 
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorCustomElementRenderer
-import com.intellij.openapi.editor.inlay.Inlay
+import com.intellij.openapi.editor.Inlay
 import com.intellij.openapi.editor.markup.TextAttributes
 import java.awt.Color
 import java.awt.Font
@@ -16,16 +16,21 @@ import java.awt.Rectangle
  */
 class EnvInlayRenderer(private val text: String) : EditorCustomElementRenderer {
 
-    override fun calcWidthInPixels(inlay: Inlay<*>): Int {
+    override fun calcWidthInPixels(inlay: Inlay<EditorCustomElementRenderer>): Int {
         val fm = inlay.editor.contentComponent.getFontMetrics(envFont(inlay.editor))
         return fm.stringWidth(text)
     }
 
-    override fun calcHeightInPixels(inlay: Inlay<*>): Int {
+    override fun calcHeightInPixels(inlay: Inlay<EditorCustomElementRenderer>): Int {
         return inlay.editor.lineHeight
     }
 
-    override fun paint(inlay: Inlay<*>, g: Graphics, targetRegion: Rectangle, textAttributes: TextAttributes) {
+    override fun paint(
+        inlay: Inlay<EditorCustomElementRenderer>,
+        g: Graphics,
+        targetRegion: Rectangle,
+        textAttributes: TextAttributes,
+    ) {
         val font = envFont(inlay.editor)
         val fm = inlay.editor.contentComponent.getFontMetrics(font)
         g.color = Color(0x808080)
