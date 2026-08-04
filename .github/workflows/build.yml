@@ -35,6 +35,24 @@ jobs:
           echo "===== last 60 lines ====="
           tail -60 /tmp/build.log
 
+      - name: Locate editor event classes in SDK
+        if: failure()
+        run: |
+          echo "===== EditorFactoryListener.class location ====="
+          for j in $(find ~/.gradle -name "*.jar"); do
+            if unzip -l "$j" 2>/dev/null | grep -q "EditorFactoryListener"; then
+              echo "HIT: $j"
+              unzip -l "$j" | grep "EditorFactory" | head
+            fi
+          done
+          echo "===== editor/event package in pycharm jars ====="
+          for j in $(find ~/.gradle -path "*pycharm*" -name "*.jar"); do
+            hits=$(unzip -l "$j" 2>/dev/null | grep -c "com/intellij/openapi/editor/event/")
+            if [ "$hits" -gt 0 ]; then echo "EVENT($hits): $j"; fi
+          done
+          echo "===== pycharm dist jar list ====="
+          find ~/.gradle -path "*pycharm*" -name "*.jar" | head -60
+
       - name: Upload artifact
         if: success()
         uses: actions/upload-artifact@v4
