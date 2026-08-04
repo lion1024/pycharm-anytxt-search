@@ -8,31 +8,63 @@ import com.intellij.openapi.editor.Inlay
 import com.intellij.openapi.editor.event.DocumentEvent
 import com.intellij.openapi.editor.event.DocumentListener
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.TextEditor
+import com.intellij.openapi.project.Project
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * 编辑器创建/释放时分析函数归属环境，在函数定义行行尾叠加灰色斜体标注。
- * 单例：多个 project 的订阅共享同一份状态，避免同一编辑器被重复标注。
- * 触发由 EnvStartupActivity 订阅 EditorManagerListener 后转发到这里。
+ * 分析函数归属环境并在函数定义行行尾叠加灰色斜体标注。
+ * 单例：多个 project 的轮询共享同一份状态，避免同一编辑器重复标注。
  *
- * 分析为纯行级扫描，单文件毫秒级；文档变更防抖 300ms 自动刷新。
+ * 触发机制：EnvStartupActivity 启动轮询 FileEditorManager.openFiles，
+ * 每个编辑器首次出现时挂文档监听并分析；文档变更防抖 300ms 自动刷新。
+ * 纯行级扫描，单文件毫秒级。
  */
 object EnvAnnotationManager {
 
     private val LOG = Logger.getInstance(EnvAnnotationManager::class.java)
 
     private val activeInlays = mutableMapOf<Editor, MutableList<Inlay<*>>>()
-    private val documentListeners = mutableMapOf<Editor, DocumentListener>()
+    /** 见过的编辑器（含不在范围内的），轮询据此跳过已处理对象，避免重复分析/刷日志 */
+    private val handledEditors = mutableSetOf<Editor>()
+    private val pollingProjects = mutableSetOf<Project>()
 
     private val debouncer = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "EnvAnnotation-debounce").apply { isDaemon = true }
     }
 
-    /** 编辑器注册时调用（EditorManagerListener.editorRegistered） */
+    /** 启动对某 project 已打开编辑器的周期轮询（每 1s，幂等） */
+    fun startPolling(project: Project) {
+        if (!pollingProjects.add(project)) return
+        debouncer.scheduleWithFixedDelay({
+            if (project.isDisposed) return@scheduleWithFixedDelay
+            ApplicationManager.getApplication().invokeLater {
+                if (project.isDisposed) return@invokeLater
+                pollOpenEditors(project)
+            }
+        }, 1, 1, TimeUnit.SECONDS)
+    }
+
+    private fun pollOpenEditors(project: Project) {
+        val fileManager = FileEditorManager.getInstance(project)
+        fileManager.openFiles.forEach { file ->
+            val editor = fileManager.getAllEditors(file)
+                .filterIsInstance<TextEditor>()
+                .firstOrNull()
+                ?.editor
+                ?: return@forEach
+            handleEditor(editor)
+        }
+    }
+
+    /** 处理一个新出现的编辑器（已处理过则跳过） */
     fun handleEditor(editor: Editor) {
+        if (!handledEditors.add(editor)) return
+
         val file = FileDocumentManager.getInstance().getFile(editor.document)
-        LOG.info("EnvAnnotation: editorRegistered, editor=${editor::class.java.simpleName}, file=${file?.path}")
+        LOG.info("EnvAnnotation: handleEditor, editor=${editor::class.java.simpleName}, file=${file?.path}")
         if (file == null) {
             LOG.warn("EnvAnnotation: cannot resolve virtual file")
             return
@@ -42,23 +74,13 @@ object EnvAnnotationManager {
             return
         }
 
-        if (documentListeners[editor] == null) {
-            val listener = object : DocumentListener {
-                override fun documentChanged(event: DocumentEvent) {
-                    debouncer.schedule({ scheduleAnalysis(editor) }, 300, TimeUnit.MILLISECONDS)
-                }
+        editor.document.addDocumentListener(object : DocumentListener {
+            override fun documentChanged(event: DocumentEvent) {
+                debouncer.schedule({ scheduleAnalysis(editor) }, 300, TimeUnit.MILLISECONDS)
             }
-            editor.document.addDocumentListener(listener)
-            documentListeners[editor] = listener
-        }
+        })
 
         scheduleAnalysis(editor)
-    }
-
-    /** 编辑器释放时调用（EditorManagerListener.editorReleased） */
-    fun cleanup(editor: Editor) {
-        documentListeners.remove(editor)?.let { editor.document.removeDocumentListener(it) }
-        activeInlays.remove(editor)?.forEach { it.dispose() }
     }
 
     private fun scheduleAnalysis(editor: Editor) {
