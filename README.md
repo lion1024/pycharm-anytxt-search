@@ -1,6 +1,6 @@
-# G66 Env Annotation (PyCharm 插件)
+# G66 Env Annotation & AnyTXT Search (PyCharm 插件)
 
-在函数定义行尾标注运行环境 `is_server` / `is_client`，效果对齐 VSCode 扩展 g66toolkit（python_decorations.ts）。
+在函数定义行尾标注运行环境 `is_server` / `is_client`（绿色），并集成 VSCode 版 anytxt-everything-search 的外部搜索（AnyTXT 全文检索 / Everything 文件名检索）。
 
 ```python
 def is_opened(self): # is_server
@@ -47,8 +47,25 @@ src/main/kotlin/com/g66/envannotation/
 ├── EnvAnalyzer.kt              # 环境判定（pyast.py 逻辑移植）
 ├── EnvInlayRenderer.kt         # 行尾绿色文字渲染
 ├── EnvAnnotationManager.kt     # 分析 + 叠加 inlay（单例，按 Editor 管理）
-└── EnvStartupActivity.kt       # 项目打开 -> 订阅 EditorManagerListener（editor.ui 无关）
+└── EnvStartupActivity.kt       # 项目打开 -> 轮询已打开编辑器（editor.ui 无关）
+
+src/main/kotlin/com/g66/anytxtsearch/     # 外部搜索（AnyTXT / Everything）
+├── AnyTxtSearchConfig.kt       # exe 路径持久化（PersistentStateComponent）
+├── AnyTxtSearchConfigurable.kt # Settings → Tools → AnyTXT & Everything 搜索
+├── ExternalSearcher.kt         # 取词 + 启动外部 GUI + 缺失/失败通知
+└── AnyTxtSearchActions.kt      # 两个动作（Ctrl+Alt+A / Ctrl+Alt+E + 右键菜单）
 ```
+
+## 外部搜索
+
+选中编辑器文本（或弹输入框输入关键词）后启动外部 GUI：
+
+| 引擎 | 快捷键 | 右键菜单 | 命令行 |
+|---|---|---|---|
+| AnyTXT 全文检索 | `Ctrl+Alt+A` | 用 AnyTXT 全文检索 | `ATGUI.exe /s "<关键词>"` |
+| Everything 文件名检索 | `Ctrl+Alt+E` | 用 Everything 文件名检索 | `Everything.exe -search "<关键词>"` |
+
+exe 路径在 `Settings → Tools → AnyTXT & Everything 搜索` 中配置（默认 `C:\Program Files\Anytxt Searcher\ATGUI.exe` 与 `C:\Program Files\Everything\Everything.exe`）；路径缺失或启动失败会弹通知，可直接跳转设置页。
 
 ## 已知限制
 

@@ -1,6 +1,6 @@
 <idea-plugin>
     <id>com.g66.env-annotation</id>
-    <name>G66 Env Annotation</name>
+    <name>G66 Env Annotation &amp; Search</name>
     <version>1.0.0</version>
     <vendor>G66</vendor>
 
@@ -8,11 +8,14 @@
     <idea-version since-build="262.0" until-build="262.*"/>
 
     <description><![CDATA[
-        <p>在函数定义行尾标注运行环境（<code>is_server</code> / <code>is_client</code>）。</p>
+        <p><b>环境标注</b>：在函数定义行尾标注运行环境（<code>is_server</code> / <code>is_client</code>）。</p>
         <p>判定逻辑与 VSCode 扩展 g66toolkit（pyast.py）一致：
         函数若定义在 <code>if Env.is_server:</code> 分支体内，行尾显示绿色 <code># is_server</code>；
-        <code>if Env.is_client:</code> 同理；对应 else 分支标记相反环境。</p>
-        <p>仅含 <code>/com/</code> 且不含 cdata / const / gmcmd 的 Python 文件生效。</p>
+        <code>if Env.is_client:</code> 同理；对应 else 分支标记相反环境。
+        仅含 <code>/com/</code> 且不含 cdata / const / gmcmd 的 Python 文件生效。</p>
+        <p><b>外部搜索</b>：选中文本后 <code>Ctrl+Alt+A</code> 用 AnyTXT Searcher 全文检索、
+        <code>Ctrl+Alt+E</code> 用 Everything 文件名检索（也可从编辑器右键菜单触发）。
+        exe 路径在 <code>Settings → Tools → AnyTXT &amp; Everything 搜索</code> 中配置。</p>
     ]]></description>
 
     <!-- python 模块标记：声明后 PyCharm 才认为该插件兼容自身，
@@ -20,9 +23,35 @@
     <depends>com.intellij.modules.python</depends>
 
     <extensions defaultExtensionNs="com.intellij">
-        <!-- 2026.2 已移除 projectActivity / ApplicationInitializedListener，editor.ui 无法编译，
-             用 startupActivity + EditorManagerListener（editor.ui 无关）替代 -->
+        <!-- 环境标注：2026.2 已移除 projectActivity / ApplicationInitializedListener，editor.ui 无法编译，
+             用 startupActivity + 轮询（editor.ui 无关）替代 -->
         <startupActivity implementation="com.g66.envannotation.EnvStartupActivity"/>
         <backgroundPostStartupActivity implementation="com.g66.envannotation.EnvStartupActivity"/>
+
+        <!-- 外部搜索：exe 路径持久化 + 设置页 + 通知组 -->
+        <applicationService serviceImplementation="com.g66.anytxtsearch.AnyTxtSearchConfig"/>
+        <applicationConfigurable
+            parentId="tools"
+            instance="com.g66.anytxtsearch.AnyTxtSearchConfigurable"
+            id="com.g66.anytxtsearch.settings"
+            displayName="AnyTXT &amp; Everything 搜索"/>
+        <notificationGroup id="com.g66.anytxtsearch" displayType="BALLOON"/>
     </extensions>
+
+    <actions>
+        <action id="com.g66.anytxtsearch.anyTxtSearch"
+                class="com.g66.anytxtsearch.AnyTxtSearchAction"
+                text="用 AnyTXT 全文检索"
+                description="在 AnyTXT Searcher 中全文检索选中文本">
+            <keyboard-shortcut first-keystroke="ctrl alt A" keymap="$default"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+        <action id="com.g66.anytxtsearch.everythingSearch"
+                class="com.g66.anytxtsearch.EverythingSearchAction"
+                text="用 Everything 文件名检索"
+                description="在 Everything 中按文件名检索选中文本">
+            <keyboard-shortcut first-keystroke="ctrl alt E" keymap="$default"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+    </actions>
 </idea-plugin>
