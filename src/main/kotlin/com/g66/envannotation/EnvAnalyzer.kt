@@ -88,13 +88,13 @@ object EnvAnalyzer {
                     stack.add(EnvBlock(indent, env, false))
                 }
 
-                DEF_REGEX.matches(code) -> {
+                DEF_REGEX.containsMatchIn(code) -> {
                     while (stack.isNotEmpty() && stack.last().indent >= indent) stack.removeAt(stack.size - 1)
                     stack.lastOrNull()?.env?.let { result[line] = it }
                     stack.add(EnvBlock(indent, null, false))
                 }
 
-                BLOCK_REGEX.matches(code) -> {
+                BLOCK_REGEX.containsMatchIn(code) -> {
                     while (stack.isNotEmpty() && stack.last().indent >= indent) stack.removeAt(stack.size - 1)
                     stack.add(EnvBlock(indent, null, false))
                 }
