@@ -1,36 +1,55 @@
 package com.g66.anytxtsearch
 
 import com.intellij.openapi.options.Configurable
-import com.intellij.openapi.ui.FormBuilder
-import com.intellij.ui.components.JBTextField
+import java.awt.GridBagConstraints
+import java.awt.GridBagLayout
+import java.awt.Insets
 import javax.swing.JComponent
+import javax.swing.JLabel
+import javax.swing.JPanel
+import javax.swing.JTextField
 
 /**
  * Settings → Tools → "AnyTXT & Everything 搜索" 配置页。
  * 编辑 ATGUI.exe / Everything.exe 的完整路径，写入 AnyTxtSearchConfig（应用级持久化）。
+ * 纯 Swing 布局，不依赖 FormBuilder（2026.2 中不存在）。
  */
 class AnyTxtSearchConfigurable : Configurable {
 
-    private var atguiField: JBTextField? = null
-    private var everythingField: JBTextField? = null
+    private var atguiField: JTextField? = null
+    private var everythingField: JTextField? = null
 
     override fun getDisplayName(): String = "AnyTXT & Everything 搜索"
 
     override fun createComponent(): JComponent {
         val config = AnyTxtSearchConfig.getInstance()
-        val atgui = JBTextField(config.state?.atguiPath.orEmpty()).apply {
-            columnSize = 60
-        }
-        val everything = JBTextField(config.state?.everythingPath.orEmpty()).apply {
-            columnSize = 60
-        }
+        val atgui = JTextField(config.state?.atguiPath.orEmpty())
+        val everything = JTextField(config.state?.everythingPath.orEmpty())
         atguiField = atgui
         everythingField = everything
-        return FormBuilder.createFormBuilder()
-            .addLabeledComponent("ATGUI.exe 路径:", atgui)
-            .addLabeledComponent("Everything.exe 路径:", everything)
-            .addComponentFillVertically(JComponent(), 0)
-            .panel
+
+        val panel = JPanel(GridBagLayout())
+        val labelGbc = { x: Int, y: Int ->
+            GridBagConstraints().apply {
+                gridx = x; gridy = y
+                weightx = 0.0
+                anchor = GridBagConstraints.WEST
+                insets = Insets(4, 4, 4, 8)
+            }
+        }
+        val fieldGbc = { x: Int, y: Int ->
+            GridBagConstraints().apply {
+                gridx = x; gridy = y
+                weightx = 1.0
+                fill = GridBagConstraints.HORIZONTAL
+                insets = Insets(4, 4, 4, 8)
+            }
+        }
+        panel.add(JLabel("ATGUI.exe 路径:"), labelGbc(0, 0))
+        panel.add(atgui, fieldGbc(1, 0))
+        panel.add(JLabel("Everything.exe 路径:"), labelGbc(0, 1))
+        panel.add(everything, fieldGbc(1, 1))
+        return panel
     }
 
     override fun isModified(): Boolean {
@@ -40,11 +59,9 @@ class AnyTxtSearchConfigurable : Configurable {
 
     override fun apply() {
         val config = AnyTxtSearchConfig.getInstance()
-        val old = config.state ?: return
-        config.state = old.copy(
-            atguiPath = atguiField?.text?.trim() ?: old.atguiPath,
-            everythingPath = everythingField?.text?.trim() ?: old.everythingPath,
-        )
+        val state = config.state ?: return
+        state.atguiPath = atguiField?.text?.trim() ?: state.atguiPath
+        state.everythingPath = everythingField?.text?.trim() ?: state.everythingPath
     }
 
     override fun reset() {

@@ -1,9 +1,10 @@
 package com.g66.anytxtsearch
 
-import com.intellij.notification.NotificationAction
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.notification.Notifications
+import com.intellij.openapi.actionSystem.AnAction
+import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
@@ -74,11 +75,11 @@ object ExternalSearcher {
                 "路径：${exePath.ifBlank { "（未配置）" }}\n请在设置中修改。",
                 NotificationType.WARNING,
             )
-        notification.addAction(
-            NotificationAction.createSimple("打开设置") { _, _ ->
+        notification.addAction(object : AnAction("打开设置") {
+            override fun actionPerformed(e: AnActionEvent) {
                 ShowSettingsUtil.getInstance().showSettingsDialog(project, AnyTxtSearchConfigurable::class.java)
-            },
-        )
+            }
+        })
         Notifications.Bus.notify(notification, project)
     }
 }
