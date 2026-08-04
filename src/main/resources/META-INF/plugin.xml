@@ -20,6 +20,6 @@
     <depends>com.intellij.modules.python</depends>
 
     <extensions defaultExtensionNs="com.intellij">
-        <applicationInitializedListener implementation="com.g66.envannotation.EnvApplicationInitializedListener"/>
+        <editorFactoryListener implementation="com.g66.envannotation.EnvEditorFactoryListener"/>
     </extensions>
 </idea-plugin>
