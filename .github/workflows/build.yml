@@ -11,48 +11,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup JDK 21
+      - name: Setup JDK 25
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
         with:
-          gradle-version: "9.0.0"
+          gradle-version: "9.2.0"
 
       - name: Build plugin zip
         run: |
           gradle buildPlugin --no-daemon 2>&1 | tee /tmp/build.log
           exit ${PIPESTATUS[0]}
 
-      - name: DIAGNOSTICS - copy all of this
+      - name: Show Kotlin compile errors
         if: failure()
         run: |
           echo "===== e: lines ====="
           grep -E '^e: ' /tmp/build.log || echo "(no e: lines found)"
-          echo "===== javap: EditorFactoryEvent class version ====="
-          JAR=$(find ~/.gradle -name "intellij.platform.editor.ui.jar" | head -1)
-          echo "JAR=$JAR"
-          cd /tmp && rm -rf ejtest && mkdir ejtest && cd ejtest
-          unzip -o -q "$JAR" "com/intellij/openapi/editor/event/EditorFactoryEvent.class"
-          javap -v com/intellij/openapi/editor/event/EditorFactoryEvent.class | grep -E "major version|minor version"
-          echo "===== javap: DocumentEvent class version (this one resolves) ====="
-          JAR2=$(find ~/.gradle -name "intellij.platform.editor.ui.jar" | head -1)
-          unzip -o -q "$JAR2" "com/intellij/openapi/editor/event/DocumentEvent.class" 2>/dev/null || echo "DocumentEvent not in editor.ui.jar"
-          javap -v com/intellij/openapi/editor/event/DocumentEvent.class 2>/dev/null | grep -E "major version" || echo "(no DocumentEvent here)"
-          echo "===== javac test: import EditorFactoryEvent ====="
-          echo 'import com.intellij.openapi.editor.event.EditorFactoryEvent; public class T{ public static void main(String[] a){ System.out.println(EditorFactoryEvent.class.getName()); } }' > T.java
-          javac -cp "$JAR" T.java && echo "JAVAC OK" || echo "JAVAC FAIL"
-          echo "===== DocumentEvent jar location ====="
-          for j in $(find ~/.gradle -name "*.jar"); do
-            if unzip -l "$j" 2>/dev/null | grep -q "editor/event/DocumentEvent"; then
-              echo "DOC-JAR: $j"
-            fi
-          done
-          echo "===== java version ====="
-          java -version 2>&1 | head -2
+          echo "===== last 60 lines ====="
+          tail -60 /tmp/build.log
 
       - name: Upload artifact
         if: success()
