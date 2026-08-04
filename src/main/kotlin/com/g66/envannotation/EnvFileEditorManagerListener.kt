@@ -34,9 +34,9 @@ class EnvFileEditorManagerListener : FileEditorManagerListener {
         if (!EnvAnalyzer.isFileNeedDecoration(file.path)) return
         LOG.info("EnvAnnotation: fileOpened ${file.path}")
 
-        val editor = source.getSelectedEditor(file)?.editor
+        val editor = source.selectedTextEditor
         if (editor == null) {
-            LOG.warn("EnvAnnotation: no editor for ${file.path}")
+            LOG.warn("EnvAnnotation: no selected editor for ${file.path}")
             return
         }
 
