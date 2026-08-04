@@ -19,11 +19,9 @@ repositories {
 
 dependencies {
     intellijPlatform {
-        // PyCharm Professional 2026.2，与本地开发 IDE 对齐（内部版本号 PY-262.8665.369）
+        // PyCharm Professional 2026.2，与本地开发 IDE 对齐（内部版本号 PY-262.8665.369）。
+        // 不依赖 editor.ui：EditorFactoryEvent/EditorFactoryListener 所在模块在 JDK 25 下仍无法编译。
         pycharmProfessional("2026.2")
-        // EditorFactoryListener / EditorFactoryEvent 所在模块（2026.2 平台拆分后默认不在编译类路径）。
-        // 该 jar 为 Java 25 字节码，CI 已用 JDK 25 + Gradle 9.2 读取。
-        bundledModule("intellij.platform.editor.ui")
     }
 }
 

@@ -4,8 +4,6 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.editor.Editor
-import com.intellij.openapi.editor.EditorFactoryEvent
-import com.intellij.openapi.editor.EditorFactoryListener
 import com.intellij.openapi.editor.Inlay
 import com.intellij.openapi.editor.event.DocumentEvent
 import com.intellij.openapi.editor.event.DocumentListener
@@ -14,19 +12,15 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * 编辑器创建时后台分析函数归属环境，在函数定义行行尾叠加灰色斜体标注。
- * 触发时机：
- *  - editorCreated（editorFactoryListener EP，2026.2 中验证可用的扩展点；
- *    projectActivity / ApplicationInitializedListener / fileOpened 等启动事件在 2026.2 均不可用）
- *  - 文档变更防抖 300ms（覆盖 editorCreated 时文档尚未加载完的场景 + 编辑后自动刷新）
- * 分析为纯行级扫描，单文件毫秒级。
+ * 编辑器创建/释放时分析函数归属环境，在函数定义行行尾叠加灰色斜体标注。
+ * 单例：多个 project 的订阅共享同一份状态，避免同一编辑器被重复标注。
+ * 触发由 EnvStartupActivity 订阅 EditorManagerListener 后转发到这里。
  *
- * 仅依赖 EditorFactoryEvent/EditorFactoryListener（editor.ui 模块）+ 核心 API，
- * 文件解析用 FileDocumentManager，不依赖 EditorImpl。
+ * 分析为纯行级扫描，单文件毫秒级；文档变更防抖 300ms 自动刷新。
  */
-class EnvEditorFactoryListener : EditorFactoryListener {
+object EnvAnnotationManager {
 
-    private val LOG = Logger.getInstance(EnvEditorFactoryListener::class.java)
+    private val LOG = Logger.getInstance(EnvAnnotationManager::class.java)
 
     private val activeInlays = mutableMapOf<Editor, MutableList<Inlay<*>>>()
     private val documentListeners = mutableMapOf<Editor, DocumentListener>()
@@ -35,10 +29,10 @@ class EnvEditorFactoryListener : EditorFactoryListener {
         Thread(r, "EnvAnnotation-debounce").apply { isDaemon = true }
     }
 
-    override fun editorCreated(event: EditorFactoryEvent) {
-        val editor = event.editor
+    /** 编辑器注册时调用（EditorManagerListener.editorRegistered） */
+    fun handleEditor(editor: Editor) {
         val file = FileDocumentManager.getInstance().getFile(editor.document)
-        LOG.info("EnvAnnotation: editorCreated, editor=${editor::class.java.simpleName}, file=${file?.path}")
+        LOG.info("EnvAnnotation: editorRegistered, editor=${editor::class.java.simpleName}, file=${file?.path}")
         if (file == null) {
             LOG.warn("EnvAnnotation: cannot resolve virtual file")
             return
@@ -61,8 +55,8 @@ class EnvEditorFactoryListener : EditorFactoryListener {
         scheduleAnalysis(editor)
     }
 
-    override fun editorReleased(event: EditorFactoryEvent) {
-        val editor = event.editor
+    /** 编辑器释放时调用（EditorManagerListener.editorReleased） */
+    fun cleanup(editor: Editor) {
         documentListeners.remove(editor)?.let { editor.document.removeDocumentListener(it) }
         activeInlays.remove(editor)?.forEach { it.dispose() }
     }
