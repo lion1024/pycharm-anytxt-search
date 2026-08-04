@@ -22,6 +22,9 @@ jobs:
         with:
           gradle-version: "9.2.0"
 
+      - name: Show java version
+        run: java -version 2>&1 | head -2
+
       - name: Build plugin zip
         run: |
           gradle buildPlugin --no-daemon 2>&1 | tee /tmp/build.log
