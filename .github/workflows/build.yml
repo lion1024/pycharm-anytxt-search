@@ -22,10 +22,6 @@ jobs:
         with:
           gradle-version: "9.0.0"
 
-      - name: Dump compile classpath
-        run: |
-          gradle -q printCompileClasspath --no-daemon 2>&1 | grep -iE "editor|platform" | head -100
-
       - name: Build plugin zip
         run: |
           gradle buildPlugin --no-daemon 2>&1 | tee /tmp/build.log
@@ -38,6 +34,30 @@ jobs:
           grep -E '^e: ' /tmp/build.log || echo "(no e: lines found)"
           echo "===== last 60 lines ====="
           tail -60 /tmp/build.log
+
+      - name: Classpath diagnostics (which jar has which editor class)
+        if: failure()
+        run: |
+          echo "===== printCompileClasspath: editor jars ====="
+          gradle -q printCompileClasspath --no-daemon 2>&1 | grep -iE "editor" | head -40
+          echo "===== EditorFactoryEvent.class jars ====="
+          for j in $(find ~/.gradle -name "*.jar"); do
+            if unzip -l "$j" 2>/dev/null | grep -q "editor/event/EditorFactoryEvent"; then
+              echo "EVENT-JAR: $j"
+            fi
+          done
+          echo "===== DocumentEvent.class jars ====="
+          for j in $(find ~/.gradle -name "*.jar"); do
+            if unzip -l "$j" 2>/dev/null | grep -q "editor/event/DocumentEvent"; then
+              echo "DOC-JAR: $j"
+            fi
+          done
+          echo "===== EditorFactory.class jars ====="
+          for j in $(find ~/.gradle -name "*.jar"); do
+            if unzip -l "$j" 2>/dev/null | grep -q "openapi/editor/EditorFactory.class"; then
+              echo "FACTORY-JAR: $j"
+            fi
+          done
 
       - name: Upload artifact
         if: success()
