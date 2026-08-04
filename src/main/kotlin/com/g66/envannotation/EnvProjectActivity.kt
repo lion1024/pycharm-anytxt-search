@@ -3,6 +3,7 @@ package com.g66.envannotation
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.diagnostic.Logger
+import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.Inlay
 import com.intellij.openapi.editor.event.DocumentEvent
@@ -10,6 +11,7 @@ import com.intellij.openapi.editor.event.DocumentListener
 import com.intellij.openapi.fileEditor.FileDocumentManagerListener
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
+import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.vfs.VirtualFile
@@ -46,7 +48,7 @@ class EnvProjectActivity : ProjectActivity {
         ApplicationManager.getApplication().messageBus.connect(project).subscribe(
             FileDocumentManagerListener.TOPIC,
             object : FileDocumentManagerListener {
-                override fun fileContentLoaded(file: VirtualFile) {
+                override fun fileContentLoaded(file: VirtualFile, document: Document) {
                     ApplicationManager.getApplication().invokeLater {
                         handleFileLoaded(project, file)
                     }
@@ -94,7 +96,10 @@ class EnvProjectActivity : ProjectActivity {
     }
 
     private fun findEditor(project: Project, file: VirtualFile): Editor? {
-        return FileEditorManager.getInstance(project).getAllEditors(file).firstOrNull()
+        return FileEditorManager.getInstance(project).getAllEditors(file)
+            .filterIsInstance<TextEditor>()
+            .firstOrNull()
+            ?.editor
     }
 
     private fun decorate(editor: Editor) {
