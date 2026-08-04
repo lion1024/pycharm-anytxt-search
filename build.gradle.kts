@@ -1,6 +1,8 @@
 plugins {
     id("org.jetbrains.kotlin.jvm") version "1.9.24"
-    id("org.jetbrains.intellij") version "1.17.4"
+    // IntelliJ Platform Gradle Plugin 2.x：自动处理 IDE 依赖注入编译类路径，
+    // 修复 1.x 在 Gradle 8.7 下 IDE 依赖缺失导致全量 Unresolved reference 的问题
+    id("org.jetbrains.intellij.platform") version "2.2.1"
 }
 
 group = "com.g66"
@@ -8,26 +10,33 @@ version = "1.0.0"
 
 repositories {
     mavenCentral()
+    intellijPlatform {
+        defaultRepositories()
+    }
 }
 
-intellij {
-    // PY = PyCharm Professional。
-    // 注意：不能用 PC(社区版)——其 2023.2.5 发行版里 pycharm-community-customization 插件的
-    // plugin.xml 含坏的 <xi:include>（tips-pycharm-community.xml 缺失且无 <xi:fallback>），
-    // gradle-intellij-plugin 解析失败会导致编译类路径为空。
-    // PY 产物与 CE 的 Python 模块 API 完全一致，可正常安装到社区版。
-    type.set("PY")
-    version.set("2023.2.5")
-    pluginName.set("g66-env-annotation")
-    updateSinceUntilBuild.set(true)
+dependencies {
+    intellijPlatform {
+        // PyCharm Professional SDK。
+        // 不用 CE：其发行版 pycharm-community-customization 插件 descriptor 有坏 xi:include，
+        // 旧插件解析失败。Professional 无此问题，产物可正常安装到 CE。
+        pycharmProfessional("2023.2.5")
+        // PyPSI (com.jetbrains.python.psi.*) 所在的 bundled 插件，CE/Pro 均有
+        bundledPlugin("PythonCore")
+        instrumentationTools()
+    }
+}
+
+intellijPlatform {
+    pluginConfiguration {
+        version = project.version.toString()
+        sinceBuild = "232"
+        untilBuild = "243.*"
+    }
+    buildSearchableOptions = false
 }
 
 tasks {
-    patchPluginXml {
-        sinceBuild.set("232")
-        untilBuild.set("243.*")
-    }
-
     compileKotlin {
         kotlinOptions.jvmTarget = "17"
     }
