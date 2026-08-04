@@ -1,6 +1,6 @@
 package com.g66.envannotation
 
-import com.intellij.openapi.application.ApplicationInitializedListener
+import com.intellij.openapi.components.ApplicationInitializedListener
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.diagnostic.Logger

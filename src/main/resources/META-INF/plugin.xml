@@ -12,7 +12,7 @@
         <p>判定逻辑与 VSCode 扩展 g66toolkit（pyast.py）一致：
         函数若定义在 <code>if Env.is_server:</code> 分支体内，行尾显示灰色斜体 <code># is_server</code>；
         <code>if Env.is_client:</code> 同理；对应 else 分支标记相反环境。</p>
-        <p>仅对路径含 <code>/com/</code> 且不含 cdata / const / gmcmd 的 Python 文件生效。</p>
+        <p>仅含 <code>/com/</code> 且不含 cdata / const / gmcmd 的 Python 文件生效。</p>
     ]]></description>
 
     <!-- python 模块标记：声明后 PyCharm 才认为该插件兼容自身，
