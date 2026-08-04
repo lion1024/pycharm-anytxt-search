@@ -35,8 +35,31 @@ jobs:
         run: |
           echo "===== e: lines ====="
           grep -E '^e: ' /tmp/build.log || echo "(no e: lines found)"
+          grep -E '^e: ' /tmp/build.log | head -40 | sed 's/^/::error::/' || true
           echo "===== last 60 lines ====="
           tail -60 /tmp/build.log
+
+      - name: Listener API diagnostics
+        run: |
+          echo "===== EditorManagerListener (editor.ui-free editor-creation topic?) ====="
+          found=0
+          for j in $(find ~/.gradle -name "*.jar" 2>/dev/null); do
+            if unzip -l "$j" 2>/dev/null | grep -q "openapi/editor/EditorManagerListener"; then
+              echo "EML-JAR: $j"; found=1
+              unzip -p "$j" "com/intellij/openapi/editor/EditorManagerListener.class" > /tmp/eml.class 2>/dev/null
+              javap -p /tmp/eml.class 2>/dev/null | head -30 || true
+            fi
+          done
+          [ "$found" = "0" ] && echo "(EditorManagerListener NOT FOUND in any jar)"
+          echo "===== editorFactoryListener EP topic (FileEditorManagerListener methods) ====="
+          for j in $(find ~/.gradle -name "*.jar" 2>/dev/null); do
+            if unzip -l "$j" 2>/dev/null | grep -q "openapi/fileEditor/FileEditorManagerListener"; then
+              echo "FEML-JAR: $j"
+              unzip -p "$j" "com/intellij/openapi/fileEditor/FileEditorManagerListener.class" > /tmp/feml.class 2>/dev/null
+              javap -p /tmp/feml.class 2>/dev/null | head -25 || true
+              break
+            fi
+          done
 
       - name: Upload artifact
         if: success()
