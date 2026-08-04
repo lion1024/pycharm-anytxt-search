@@ -20,6 +20,8 @@
     <depends>com.intellij.modules.python</depends>
 
     <extensions defaultExtensionNs="com.intellij">
-        <projectActivity implementation="com.g66.envannotation.EnvProjectActivity"/>
+        <!-- editorFactoryListener EP 是 2026.2 中验证可用的注册点；
+             projectActivity EP 在该版本已被移除（日志: extension point 'com.intellij.projectActivity' which was not found） -->
+        <editorFactoryListener implementation="com.g66.envannotation.EnvEditorFactoryListener"/>
     </extensions>
 </idea-plugin>
