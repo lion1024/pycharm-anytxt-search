@@ -4,67 +4,82 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.editor.Editor
-import com.intellij.openapi.editor.event.EditorFactoryEvent
-import com.intellij.openapi.editor.event.EditorFactoryListener
+import com.intellij.openapi.editor.EditorFactoryEvent
+import com.intellij.openapi.editor.EditorFactoryListener
 import com.intellij.openapi.editor.Inlay
+import com.intellij.openapi.editor.event.DocumentEvent
+import com.intellij.openapi.editor.event.DocumentListener
 import com.intellij.openapi.editor.impl.EditorImpl
-import com.intellij.openapi.fileEditor.FileDocumentManager
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
- * 打开 Python 文件时后台分析一次函数归属环境，
- * 在函数定义行行尾叠加灰色斜体标注。
- * 性能设计：仅文件打开时计算一次 + 按文件缓存，不随编辑重跑。
+ * 打开 Python 文件时后台分析函数归属环境，在函数定义行行尾叠加灰色斜体标注。
+ * 触发时机：
+ *  - editorCreated（文件打开）
+ *  - 文档变更防抖 300ms（覆盖文档加载时序 + 编辑后自动刷新）
+ * 分析为纯行级扫描，单文件毫秒级，对编辑无感知。
  */
 class EnvEditorFactoryListener : EditorFactoryListener {
 
     private val LOG = Logger.getInstance(EnvEditorFactoryListener::class.java)
 
     private val activeInlays = mutableMapOf<Editor, MutableList<Inlay<*>>>()
+    private val documentListeners = mutableMapOf<Editor, DocumentListener>()
+
+    private val debouncer = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "EnvAnnotation-debounce").apply { isDaemon = true }
+    }
 
     override fun editorCreated(event: EditorFactoryEvent) {
-        val editor = event.editor
-        LOG.info("EnvAnnotation: editorCreated, editor=${editor::class.java.name}")
-
-        val file = try {
-            (editor as? EditorImpl)?.virtualFile
-                ?: FileDocumentManager.getInstance().getFile(editor.document)
-        } catch (e: Exception) {
-            LOG.warn("EnvAnnotation: resolve file failed", e)
-            null
-        }
+        val editor = event.editor as? EditorImpl ?: return
+        val file = editor.virtualFile
+        LOG.info("EnvAnnotation: editorCreated, editor=${editor::class.java.simpleName}, file=${file?.path}")
         if (file == null) {
-            LOG.warn("EnvAnnotation: cannot resolve virtual file, editor=${editor::class.java.name}")
+            LOG.warn("EnvAnnotation: cannot resolve virtual file")
             return
         }
-        LOG.info("EnvAnnotation: file=${file.path}, decorate=${EnvAnalyzer.isFileNeedDecoration(file.path)}")
-        if (!EnvAnalyzer.isFileNeedDecoration(file.path)) return
-
-        ApplicationManager.getApplication().executeOnPooledThread {
-            val result = try {
-                ReadAction.compute<Map<Int, String>, RuntimeException> {
-                    EnvAnalyzer.analyze(editor.document)
-                }
-            } catch (e: Exception) {
-                LOG.warn("EnvAnnotation: analyze failed for ${file.path}", e)
-                emptyMap()
-            }
-            LOG.info("EnvAnnotation: analyze ${file.path} -> ${result.size} annotations")
-            ApplicationManager.getApplication().invokeLater {
-                if (editor.isDisposed || editor.project == null) {
-                    LOG.warn("EnvAnnotation: editor disposed or no project, skip inlays")
-                    return@invokeLater
-                }
-                try {
-                    applyInlays(editor, result)
-                } catch (e: Exception) {
-                    LOG.warn("EnvAnnotation: applyInlays failed", e)
-                }
-            }
+        if (!EnvAnalyzer.isFileNeedDecoration(file.path)) {
+            LOG.info("EnvAnnotation: file not in scope: ${file.path}")
+            return
         }
+
+        if (documentListeners[editor] == null) {
+            val listener = object : DocumentListener {
+                override fun documentChanged(event: DocumentEvent) {
+                    debouncer.schedule({ scheduleAnalysis(editor) }, 300, TimeUnit.MILLISECONDS)
+                }
+            }
+            editor.document.addDocumentListener(listener)
+            documentListeners[editor] = listener
+        }
+
+        scheduleAnalysis(editor)
     }
 
     override fun editorReleased(event: EditorFactoryEvent) {
-        activeInlays.remove(event.editor)?.forEach { it.dispose() }
+        val editor = event.editor
+        documentListeners.remove(editor)?.let { editor.document.removeDocumentListener(it) }
+        activeInlays.remove(editor)?.forEach { it.dispose() }
+    }
+
+    private fun scheduleAnalysis(editor: Editor) {
+        ApplicationManager.getApplication().executeOnPooledThread {
+            try {
+                val result = ReadAction.compute<Map<Int, String>, RuntimeException> {
+                    EnvAnalyzer.analyze(editor.document)
+                }
+                LOG.info(
+                    "EnvAnnotation: analyze ${editor.document.lineCount} lines -> ${result.size} annotations"
+                )
+                ApplicationManager.getApplication().invokeLater {
+                    if (editor.isDisposed) return@invokeLater
+                    applyInlays(editor, result)
+                }
+            } catch (t: Throwable) {
+                LOG.error("EnvAnnotation: analyze failed", t)
+            }
+        }
     }
 
     private fun applyInlays(editor: Editor, result: Map<Int, String>) {
@@ -84,7 +99,7 @@ class EnvEditorFactoryListener : EditorFactoryListener {
             ) ?: return@forEach
             inlays.add(inlay)
         }
-        activeInlays[editor] = inlays
         LOG.info("EnvAnnotation: inserted ${inlays.size} inlays")
+        activeInlays[editor] = inlays
     }
 }
