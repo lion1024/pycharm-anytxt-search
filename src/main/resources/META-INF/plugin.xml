@@ -4,6 +4,9 @@
     <version>1.0.0</version>
     <vendor>G66</vendor>
 
+    <!-- 版本兼容范围：2023.2 (232) ~ 2023.3 (243) -->
+    <idea-version since-build="232.0" until-build="243.*"/>
+
     <description><![CDATA[
         <p>在函数定义行尾标注运行环境（<code>is_server</code> / <code>is_client</code>）。</p>
         <p>判定逻辑与 VSCode 扩展 g66toolkit（pyast.py）一致：
