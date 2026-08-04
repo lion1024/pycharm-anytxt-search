@@ -31,8 +31,13 @@ class EnvFileEditorManagerListener : FileEditorManagerListener {
     }
 
     override fun fileOpened(source: FileEditorManager, file: VirtualFile) {
-        if (!EnvAnalyzer.isFileNeedDecoration(file.path)) return
-        LOG.info("EnvAnnotation: fileOpened ${file.path}")
+        // 过滤前先打日志：用于区分"监听器没生效"还是"路径被过滤"
+        LOG.info("EnvAnnotation: fileOpened any=${file.path}")
+        if (!EnvAnalyzer.isFileNeedDecoration(file.path)) {
+            LOG.info("EnvAnnotation: fileOpened skipped ${file.path}")
+            return
+        }
+        LOG.info("EnvAnnotation: fileOpened in-scope ${file.path}")
 
         val editor = source.selectedTextEditor
         if (editor == null) {
