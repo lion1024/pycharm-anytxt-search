@@ -32,20 +32,27 @@ jobs:
         run: |
           echo "===== e: lines ====="
           grep -E '^e: ' /tmp/build.log || echo "(no e: lines found)"
-          echo "===== compile classpath (editor/fileEditor jars) ====="
-          gradle -q printCompileClasspath --no-daemon 2>&1 | grep -iE "editor|fileEditor" | head -40
-          echo "===== FileEditorManagerListener.class jars ====="
+          echo "===== javap: EditorFactoryEvent class version ====="
+          JAR=$(find ~/.gradle -name "intellij.platform.editor.ui.jar" | head -1)
+          echo "JAR=$JAR"
+          cd /tmp && rm -rf ejtest && mkdir ejtest && cd ejtest
+          unzip -o -q "$JAR" "com/intellij/openapi/editor/event/EditorFactoryEvent.class"
+          javap -v com/intellij/openapi/editor/event/EditorFactoryEvent.class | grep -E "major version|minor version"
+          echo "===== javap: DocumentEvent class version (this one resolves) ====="
+          JAR2=$(find ~/.gradle -name "intellij.platform.editor.ui.jar" | head -1)
+          unzip -o -q "$JAR2" "com/intellij/openapi/editor/event/DocumentEvent.class" 2>/dev/null || echo "DocumentEvent not in editor.ui.jar"
+          javap -v com/intellij/openapi/editor/event/DocumentEvent.class 2>/dev/null | grep -E "major version" || echo "(no DocumentEvent here)"
+          echo "===== javac test: import EditorFactoryEvent ====="
+          echo 'import com.intellij.openapi.editor.event.EditorFactoryEvent; public class T{ public static void main(String[] a){ System.out.println(EditorFactoryEvent.class.getName()); } }' > T.java
+          javac -cp "$JAR" T.java && echo "JAVAC OK" || echo "JAVAC FAIL"
+          echo "===== DocumentEvent jar location ====="
           for j in $(find ~/.gradle -name "*.jar"); do
-            if unzip -l "$j" 2>/dev/null | grep -q "fileEditor/FileEditorManagerListener"; then
-              echo "FILE-EDITOR-JAR: $j"
+            if unzip -l "$j" 2>/dev/null | grep -q "editor/event/DocumentEvent"; then
+              echo "DOC-JAR: $j"
             fi
           done
-          echo "===== EditorFactoryEvent.class jars ====="
-          for j in $(find ~/.gradle -name "*.jar"); do
-            if unzip -l "$j" 2>/dev/null | grep -q "editor/event/EditorFactoryEvent"; then
-              echo "EVENT-JAR: $j"
-            fi
-          done
+          echo "===== java version ====="
+          java -version 2>&1 | head -2
 
       - name: Upload artifact
         if: success()
