@@ -1,24 +1,25 @@
 package com.g66.envannotation
 
 import com.intellij.openapi.editor.Document
-import com.intellij.psi.PsiElement
-import com.jetbrains.python.psi.PyFile
-import com.jetbrains.python.psi.PyFunction
-import com.jetbrains.python.psi.PyIfStatement
-import com.jetbrains.python.psi.PyRecursiveElementVisitor
+import com.intellij.openapi.util.TextRange
 
 /**
- * 判定函数运行环境，逻辑与 g66toolkit (VSCode) 的 pyast.py 保持一致：
- *  - 函数定义在 `if Env.is_server:` 分支体内  -> is_server
- *  - 函数定义在 `if Env.is_client:` 分支体内  -> is_client
- *  - 对应 else 分支体内的函数标记为相反环境
- *  - 只统计 if 的直接子级 FunctionDef（与 pyast 的 capture_defs 一致）
+ * 判定函数运行环境——纯文本行级扫描，不依赖 Python PSI：
+ *  - `if X.is_server:` 块内直接定义的 def  -> is_server
+ *  - `if X.is_client:` 块内直接定义的 def  -> is_client
+ *  - 对应 `else:` 块内直接定义的 def        -> 相反环境
+ * 语义与 g66toolkit (VSCode) 的 pyast.py 一致：只认 env-if 块的直接子级 def。
+ * 行扫描而非 PSI 的理由：不依赖 python 插件，构建与运行都更稳定。
  *
  * 返回: def 行号(0-based) -> 环境字符串
  */
 object EnvAnalyzer {
 
-    private val CONDITION_REGEX = Regex("^[\\w.]+\\.(is_server|is_client)$")
+    private val IF_REGEX = Regex("""^if\s+\(?[\w.]+\.(is_server|is_client)\)?\s*:$""")
+    private val ELSE_REGEX = Regex("""^else\s*:$""")
+    private val DEF_REGEX = Regex("""^def\s+""")
+    private val BLOCK_REGEX = Regex("""^(if|elif|for|while|with|try|class|async)\b""")
+
     private val REVERSED = mapOf("is_server" to "is_client", "is_client" to "is_server")
 
     /** 与 python_decorations.ts 的 isFileNeedDecoration 一致 */
@@ -31,41 +32,91 @@ object EnvAnalyzer {
         return normalized.contains("/com/")
     }
 
+    private class EnvBlock(val indent: Int, val env: String?, val isElse: Boolean)
+
     /** 返回: def 行(0-based) -> 环境 */
-    fun analyze(document: Document, pyFile: PyFile): Map<Int, String> {
+    fun analyze(document: Document): Map<Int, String> {
         val result = LinkedHashMap<Int, String>()
-        val visitor = object : PyRecursiveElementVisitor() {
-            override fun visitPyIfStatement(node: PyIfStatement) {
-                super.visitPyIfStatement(node)
-                val attr = resolveEnvAttr(node) ?: return
-                captureFunctions(document, (node.statementList?.statements ?: emptyArray()).toList(), attr, result)
-                node.elsePart?.statementList?.let { elseList ->
-                    captureFunctions(document, (elseList.statements ?: emptyArray()).toList(), REVERSED.getValue(attr), result)
+        val stack = ArrayList<EnvBlock>()
+        var inTripleQuote: String? = null
+        var parenDepth = 0
+
+        for (line in 0 until document.lineCount) {
+            val start = document.getLineStartOffset(line)
+            val end = document.getLineEndOffset(line)
+            val raw = document.getText(TextRange(start, end))
+
+            // 三引号字符串内的内容跳过，避免把文档字符串里的代码误判为真代码
+            if (inTripleQuote != null) {
+                if (raw.contains(inTripleQuote)) inTripleQuote = null
+                continue
+            }
+            val openQ = if (raw.trimStart().startsWith("\"\"\"")) "\"\"\"" else if (raw.trimStart().startsWith("'''")) "'''" else null
+            if (openQ != null) {
+                if (count(raw, openQ) >= 2) inTripleQuote = null else inTripleQuote = openQ
+                continue
+            }
+
+            parenDepth += count(raw, "(") - count(raw, ")")
+            if (parenDepth > 0) continue // 括号续行，跳过
+
+            val trimmed = raw.trimStart(' ', '\t')
+            if (trimmed.isEmpty()) continue
+            var code = trimmed.trimEnd()
+            if (code.startsWith("#")) continue
+            // 去掉行尾行内注释（空格+# 起）
+            val hashIdx = code.indexOf(" #")
+            if (hashIdx >= 0) code = code.substring(0, hashIdx).trimEnd()
+            if (code.isEmpty()) continue
+
+            val indent = raw.length - trimmed.length
+
+            when {
+                ELSE_REGEX.matches(code) -> {
+                    while (stack.isNotEmpty() && stack.last().indent > indent) stack.removeAt(stack.size - 1)
+                    val last = stack.lastOrNull()
+                    if (last != null && last.indent == indent && last.env != null && !last.isElse) {
+                        stack[stack.size - 1] = EnvBlock(indent, REVERSED.getValue(last.env!!), true)
+                    } else {
+                        stack.add(EnvBlock(indent, null, true))
+                    }
+                }
+
+                IF_REGEX.matches(code) -> {
+                    while (stack.isNotEmpty() && stack.last().indent >= indent) stack.removeAt(stack.size - 1)
+                    val env = IF_REGEX.matchEntire(code)!!.groupValues[1]
+                    stack.add(EnvBlock(indent, env, false))
+                }
+
+                DEF_REGEX.matches(code) -> {
+                    while (stack.isNotEmpty() && stack.last().indent >= indent) stack.removeAt(stack.size - 1)
+                    stack.lastOrNull()?.env?.let { result[line] = it }
+                    stack.add(EnvBlock(indent, null, false))
+                }
+
+                BLOCK_REGEX.matches(code) -> {
+                    while (stack.isNotEmpty() && stack.last().indent >= indent) stack.removeAt(stack.size - 1)
+                    stack.add(EnvBlock(indent, null, false))
+                }
+
+                else -> {
+                    // 普通语句：只结束更深的块，不结束同级块
+                    while (stack.isNotEmpty() && stack.last().indent > indent) stack.removeAt(stack.size - 1)
                 }
             }
         }
-        pyFile.accept(visitor)
         return result
     }
 
-    /** 条件必须是形如 `X.is_server` / `X.is_client` 的属性访问（pyast 检查 node.test.attr） */
-    private fun resolveEnvAttr(node: PyIfStatement): String? {
-        val raw = node.ifCondition?.text?.trim() ?: return null
-        val text = raw.removeSurrounding("(", ")").trim()
-        return CONDITION_REGEX.matchEntire(text)?.groupValues?.get(1)
-    }
-
-    private fun captureFunctions(
-        document: Document,
-        statements: List<PsiElement>,
-        attr: String,
-        result: MutableMap<Int, String>,
-    ) {
-        statements.forEach { st ->
-            val func = st as? PyFunction ?: return@forEach
-            val name = func.nameIdentifier ?: return@forEach
-            val line = document.getLineNumber(name.textRange.startOffset)
-            result[line] = attr
+    private fun count(s: String, token: String): Int {
+        var i = 0
+        var n = 0
+        while (true) {
+            val idx = s.indexOf(token, i)
+            if (idx < 0) break
+            n++
+            i = idx + token.length
         }
+        return n
     }
 }

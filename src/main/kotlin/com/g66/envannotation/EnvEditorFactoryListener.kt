@@ -7,8 +7,6 @@ import com.intellij.openapi.editor.EditorFactoryEvent
 import com.intellij.openapi.editor.EditorFactoryListener
 import com.intellij.openapi.editor.inlay.Inlay
 import com.intellij.openapi.editor.impl.EditorImpl
-import com.intellij.psi.PsiManager
-import com.jetbrains.python.psi.PyFile
 
 /**
  * 打开 Python 文件时后台分析一次函数归属环境，
@@ -26,9 +24,7 @@ class EnvEditorFactoryListener : EditorFactoryListener {
 
         ApplicationManager.getApplication().executeOnPooledThread {
             val result = ReadAction.compute<Map<Int, String>, RuntimeException> {
-                val project = editor.project ?: return@compute emptyMap()
-                val pyFile = PsiManager.getInstance(project).findFile(file) as? PyFile ?: return@compute emptyMap()
-                EnvAnalyzer.analyze(editor.document, pyFile)
+                EnvAnalyzer.analyze(editor.document)
             }
             ApplicationManager.getApplication().invokeLater {
                 if (editor.isDisposed || editor.project == null) return@invokeLater
