@@ -22,13 +22,10 @@ import java.util.concurrent.TimeUnit
  * 项目打开后订阅"文件加载/打开"事件，文件打开或文档加载时后台分析函数归属环境，
  * 在函数定义行行尾叠加灰色斜体标注。不依赖 editor.ui 模块。
  *
- * 触发信号：
- *  - FileDocumentManagerListener.fileContentLoaded：文件在编辑器中打开时文档必然被加载，
- *    该事件稳定触发（editor.ui 无关）。文档加载可能先于编辑器注册，此时编辑器查不到，
- *    延迟重试一次。
- *  - FileEditorManagerListener.fileOpened：2026.2 平台不发布该事件，作冗余保留
- *    （某些版本若发布，能额外覆盖一次）。
- *  - 项目启动时对已打开文件补一次。
+ * 触发信号（多重冗余，任一命中即生效）：
+ *  - FileDocumentManagerListener.fileContentLoaded：文档加载完成时触发（app 级总线）。
+ *  - FileEditorManagerListener.fileOpened：2026.2 平台不发布该事件，作冗余保留。
+ *  - 周期扫描兜底：每 2s 检查已打开文件，事件全部失效时也保证标注，响应延迟 ≤ 2s。
  */
 class EnvProjectActivity : ProjectActivity {
 
@@ -36,6 +33,8 @@ class EnvProjectActivity : ProjectActivity {
 
     private val activeInlays = mutableMapOf<Editor, MutableList<Inlay<*>>>()
     private val documentListeners = mutableMapOf<Editor, DocumentListener>()
+    /** 兜底扫描已处理过的文件路径，避免每次 2s 扫描重复分析 */
+    private val pollSeen = mutableSetOf<String>()
 
     private val debouncer = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "EnvAnnotation-debounce").apply { isDaemon = true }
@@ -44,11 +43,12 @@ class EnvProjectActivity : ProjectActivity {
     override suspend fun execute(project: Project) {
         LOG.info("EnvAnnotation: project activity for ${project.name}")
 
-        // 触发 1：文档加载完成（最可靠，app 级总线）
+        // 触发 1：文档加载完成（app 级总线）
         ApplicationManager.getApplication().messageBus.connect(project).subscribe(
             FileDocumentManagerListener.TOPIC,
             object : FileDocumentManagerListener {
                 override fun fileContentLoaded(file: VirtualFile, document: Document) {
+                    if (file.path.endsWith(".py")) LOG.info("EnvAnnotation: fileContentLoaded ${file.path}")
                     ApplicationManager.getApplication().invokeLater {
                         handleFileLoaded(project, file)
                     }
@@ -61,6 +61,7 @@ class EnvProjectActivity : ProjectActivity {
             FileEditorManagerListener.FILE_EDITOR_MANAGER,
             object : FileEditorManagerListener {
                 override fun fileOpened(source: FileEditorManager, file: VirtualFile) {
+                    LOG.info("EnvAnnotation: fileOpened ${file.path}")
                     ApplicationManager.getApplication().invokeLater {
                         handleFileLoaded(project, file)
                     }
@@ -68,16 +69,29 @@ class EnvProjectActivity : ProjectActivity {
             }
         )
 
+        val fileManager = FileEditorManager.getInstance(project)
+
         // 触发 3：启动时对已打开文件补一次
         ApplicationManager.getApplication().invokeLater {
-            FileEditorManager.getInstance(project).openFiles.forEach { file ->
-                handleFileLoaded(project, file)
+            fileManager.openFiles.forEach { file ->
+                if (pollSeen.add(file.path)) handleFileLoaded(project, file)
             }
         }
+
+        // 触发 4（兜底）：周期扫描已打开文件，保证事件失效时仍能标注
+        debouncer.scheduleWithFixedDelay({
+            if (project.isDisposed) return@scheduleWithFixedDelay
+            ApplicationManager.getApplication().invokeLater {
+                if (project.isDisposed) return@invokeLater
+                fileManager.openFiles.forEach { file ->
+                    if (pollSeen.add(file.path)) handleFileLoaded(project, file)
+                }
+            }
+        }, 2, 2, TimeUnit.SECONDS)
     }
 
     private fun handleFileLoaded(project: Project, file: VirtualFile) {
-        LOG.info("EnvAnnotation: fileLoaded trigger=${file.path}")
+        LOG.info("EnvAnnotation: fileLoaded ${file.path}")
         if (!EnvAnalyzer.isFileNeedDecoration(file.path)) {
             LOG.info("EnvAnnotation: fileLoaded skipped ${file.path}")
             return
@@ -85,11 +99,7 @@ class EnvProjectActivity : ProjectActivity {
 
         val editor = findEditor(project, file)
         if (editor == null) {
-            // 文档加载可能先于编辑器注册：延迟重试一次
-            LOG.info("EnvAnnotation: no editor yet for ${file.path}, retry")
-            ApplicationManager.getApplication().invokeLater {
-                findEditor(project, file)?.let { decorate(it) }
-            }
+            LOG.info("EnvAnnotation: no editor yet for ${file.path}, poll will retry")
             return
         }
         decorate(editor)
