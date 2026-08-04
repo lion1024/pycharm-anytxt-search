@@ -55,7 +55,7 @@ class EnvEditorFactoryListener : EditorFactoryListener {
                 lineEnd,
                 false,
                 EnvInlayRenderer(" # $env"),
-            )
+            ) ?: return@forEach
             inlays.add(inlay)
         }
         activeInlays[editor] = inlays

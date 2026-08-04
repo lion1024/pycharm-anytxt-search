@@ -23,9 +23,20 @@ jobs:
           gradle-version: "8.7"
 
       - name: Build plugin zip
-        run: gradle buildPlugin --no-daemon
+        run: |
+          gradle buildPlugin --no-daemon 2>&1 | tee /tmp/build.log
+          exit ${PIPESTATUS[0]}
+
+      - name: Show Kotlin compile errors
+        if: failure()
+        run: |
+          echo "===== e: lines ====="
+          grep -E '^e: ' /tmp/build.log || echo "(no e: lines found)"
+          echo "===== last 60 lines ====="
+          tail -60 /tmp/build.log
 
       - name: Upload artifact
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: g66-env-annotation

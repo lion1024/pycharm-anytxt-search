@@ -11,8 +11,12 @@ repositories {
 }
 
 intellij {
-    // PC = PyCharm Community（专业版用 "PY"）
-    type.set("PC")
+    // PY = PyCharm Professional。
+    // 注意：不能用 PC(社区版)——其 2023.2.5 发行版里 pycharm-community-customization 插件的
+    // plugin.xml 含坏的 <xi:include>（tips-pycharm-community.xml 缺失且无 <xi:fallback>），
+    // gradle-intellij-plugin 解析失败会导致编译类路径为空。
+    // PY 产物与 CE 的 Python 模块 API 完全一致，可正常安装到社区版。
+    type.set("PY")
     version.set("2023.2.5")
     pluginName.set("g66-env-annotation")
     updateSinceUntilBuild.set(true)
