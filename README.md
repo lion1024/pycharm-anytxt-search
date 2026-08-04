@@ -46,7 +46,7 @@ PyCharm → `Settings → Plugins → ⚙️ → Install Plugin from Disk` → �
 src/main/kotlin/com/g66/envannotation/
 ├── EnvAnalyzer.kt              # 环境判定（pyast.py 逻辑移植）
 ├── EnvInlayRenderer.kt         # 行尾灰色斜体文字渲染
-└── EnvEditorFactoryListener.kt # 编辑器打开 -> 后台分析 -> 叠加 inlay
+└── EnvProjectActivity.kt       # 项目打开 -> 订阅文件加载/打开 -> 后台分析 -> 叠加 inlay
 ```
 
 ## 已知限制
