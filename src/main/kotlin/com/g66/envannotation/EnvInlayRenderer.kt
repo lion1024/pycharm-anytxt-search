@@ -2,9 +2,9 @@ package com.g66.envannotation
 
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorCustomElementRenderer
-import com.intellij.openapi.editor.colors.TextAttributes
+import com.intellij.openapi.editor.inlay.Inlay
+import com.intellij.openapi.editor.markup.TextAttributes
 import java.awt.Color
-import java.awt.Dimension
 import java.awt.Font
 import java.awt.Graphics
 import java.awt.Rectangle
@@ -12,18 +12,27 @@ import java.awt.Rectangle
 /**
  * 行尾灰色斜体文字渲染器，模拟 VSCode g66toolkit 的 after decoration：
  * `def is_opened(self):` 之后叠加 ` # is_server`
+ * 接口签名对应 2026 平台（Inlay 参数版）。
  */
 class EnvInlayRenderer(private val text: String) : EditorCustomElementRenderer {
 
-    override fun calcSizeInPixels(editor: Editor, font: Font): Dimension {
-        val fm = editor.contentComponent.getFontMetrics(font.deriveFont(Font.ITALIC))
-        return Dimension(fm.stringWidth(text), fm.height)
+    override fun calcWidthInPixels(inlay: Inlay<*>): Int {
+        val fm = inlay.editor.contentComponent.getFontMetrics(envFont(inlay.editor))
+        return fm.stringWidth(text)
     }
 
-    override fun paint(editor: Editor, g: Graphics, targetRegion: Rectangle, textAttributes: TextAttributes?) {
-        val fm = editor.contentComponent.getFontMetrics(g.font.deriveFont(Font.ITALIC))
+    override fun calcHeightInPixels(inlay: Inlay<*>): Int {
+        return inlay.editor.lineHeight
+    }
+
+    override fun paint(inlay: Inlay<*>, g: Graphics, targetRegion: Rectangle, textAttributes: TextAttributes) {
+        val font = envFont(inlay.editor)
+        val fm = inlay.editor.contentComponent.getFontMetrics(font)
         g.color = Color(0x808080)
-        g.font = g.font.deriveFont(Font.ITALIC)
+        g.font = font
         g.drawString(text, targetRegion.x, targetRegion.y + fm.ascent)
     }
+
+    /** 用编辑器当前字体派生斜体，随主题/缩放自适应 */
+    private fun envFont(editor: Editor): Font = editor.contentComponent.font.deriveFont(Font.ITALIC)
 }
