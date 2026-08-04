@@ -21,8 +21,8 @@ dependencies {
         // PyPSI (com.jetbrains.python.psi.*) 所在 python 插件。
         // 注意：不用 bundledPlugin("PythonCore")——它依赖扫描 PyCharm 发行版内置插件 descriptor，
         // 而 2026.2 发行版里 cwm-plugin 的 descriptor 是坏的，会导致扫描结果不稳定（类路径时有时无）。
-        // 改从 JetBrains Marketplace 独立解析 python 插件，绕开内置扫描。
-        plugin("com.jetbrains.python")
+        // 改从 JetBrains Marketplace 独立解析（插件 631），版本 262.9437.65 兼容 262 构建。
+        plugin("com.jetbrains.python", "262.9437.65")
     }
 }
 
