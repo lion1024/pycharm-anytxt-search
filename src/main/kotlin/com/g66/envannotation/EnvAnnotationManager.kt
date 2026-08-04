@@ -15,7 +15,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * 分析函数归属环境并在函数定义行行尾叠加灰色标注。
+ * 分析函数归属环境并在函数定义行行尾叠加绿色标注。
  * 单例：多个 project 的轮询共享同一份状态，避免同一编辑器重复标注。
  *
  * 触发机制：EnvStartupActivity 启动轮询 FileEditorManager.openFiles，

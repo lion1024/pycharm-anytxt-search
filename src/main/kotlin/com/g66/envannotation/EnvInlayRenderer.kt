@@ -10,7 +10,7 @@ import java.awt.Graphics
 import java.awt.Rectangle
 
 /**
- * 行尾灰色文字渲染器，模拟 VSCode g66toolkit 的 after decoration：
+ * 行尾绿色文字渲染器，模拟 VSCode g66toolkit 的 after decoration：
  * `def is_opened(self):` 之后叠加 ` # is_server`
  * 接口签名对应 2026 平台（Inlay 参数版）。
  */
@@ -33,7 +33,7 @@ class EnvInlayRenderer(private val text: String) : EditorCustomElementRenderer {
     ) {
         val font = envFont(inlay.editor)
         val fm = inlay.editor.contentComponent.getFontMetrics(font)
-        g.color = Color(0x808080)
+        g.color = Color.GREEN
         g.font = font
         g.drawString(text, targetRegion.x, targetRegion.y + fm.ascent)
     }
