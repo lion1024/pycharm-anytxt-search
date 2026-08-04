@@ -1,8 +1,8 @@
 package com.g66.envannotation
 
 import com.intellij.openapi.editor.Editor
+import com.intellij.openapi.editor.EditorCustomElementRenderer
 import com.intellij.openapi.editor.colors.TextAttributes
-import com.intellij.openapi.editor.ex.util.EditorCustomElementRenderer
 import java.awt.Color
 import java.awt.Dimension
 import java.awt.Font
